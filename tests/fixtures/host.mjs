@@ -2,10 +2,15 @@
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-export const inject = ['sessions', 'appReady', 'appExit', 'webServer', 'connection', 'settings', 'sessionController', 'agents', 'llm', 'sessionPersistence'];
+export const inject = ['sessions', 'sessionData', 'appReady', 'appExit', 'webServer', 'connection', 'settings', 'sessionController', 'agents', 'llm', 'sessionPersistence'];
 
 export function apply(ctx) {
   let session;
+  // DSH 0.3 moved launch-token URL composition to the host authentication plugin,
+  // published through `webserver/entry-url`; older hosts expose authenticatedUrl().
+  // The entries array is filled by later listeners, so keep the reference and read it when ready.
+  let entryUrls;
+  ctx.on('webserver/entry-url', (_baseUrl, entries) => { entryUrls = entries; }, { global: true });
   let m3Abort, m3Approval, m3Agent, m3Turn;
   let releaseSecondReply;
   ctx.on('approval/request', (request, next) => request.callId === 'm3-installed-pending-full' ? new Promise(() => {}) : next(), { prepend: true });
@@ -69,13 +74,20 @@ export function apply(ctx) {
       } catch (error) { process.send?.({ type: 'installed-services-verified', error: String(error.stack ?? error) }); }
     } else if (message?.type === 'start-task') {
       const id = message.sessionId ?? 'host-install';
-      session = ctx.sessions.create(id, { meta: { cwd: id === 'host-install' ? '/test/安装验证' : '/test/第二会话' } });
+      // DSH 0.3: writable SessionData → Store.prepare → flush → enter → announce.
+      const data = await ctx.sessionData.create(id, { cwd: id === 'host-install' ? '/test/安装验证' : '/test/第二会话' });
+      const created = ctx.sessions.prepare(data, { mode: 'create' });
+      await data.flush();
+      const detach = ctx.sessions.enter(created);
+      ctx.effect(() => () => detach());
+      ctx.sessions.announce(created);
+      session = created;
       sessions.set(id, session);
       session.append('turn/start', { turn: 1 });
     } else if (message?.type === 'finish-task' && (session = sessions.get(message.sessionId ?? 'host-install'))) {
       session.append('assistant/message', { turn: 1, step: 1, message: { role: 'assistant', id: randomUUID(), content: [{ type: 'text', text: `${message.sessionId === 'host-other' ? '第二会话' : '安装验证'}的最终回复。任务已完成。` }], source: { kind: 'model', provider: 'test', model: 'test' } }, stream: [] }, { surfaceOp: 'append' });
       session.append('turn/end', { turn: 1, reason: { kind: 'completed' } });
-      process.send?.({ type: 'session-log', events: session.log.map(event => event.type) });
+      process.send?.({ type: 'session-log', events: session.snapshotEvents().map(event => event.type) });
     } else if (message?.type === 'follow-system-language') {
       try {
         await ctx.settings.mutate('locale', [{ op: 'unset', path: ['preference'] }]);
@@ -94,6 +106,9 @@ export function apply(ctx) {
     const errors = [];
     for (const fiber of fibers) { try { await fiber.await(); } catch (error) { errors.push(String(error)); } }
     const descriptor = ctx.settings.describe().find(entry => entry.ns === 'dsh-coopanion');
-    process.send?.({ type: 'host-ready', url: ctx.connection.authenticatedUrl(`http://127.0.0.1:${ctx.webServer.port}/`), services: { errors, customSettingsPage: descriptor?.autoGenerate === false, preferences: descriptor?.value } });
+    const entryUrl = entryUrls?.find(entry => entry.open)?.url ?? entryUrls?.[0]?.url;
+    const url = typeof ctx.connection.authenticatedUrl === 'function' ? ctx.connection.authenticatedUrl(`http://127.0.0.1:${ctx.webServer.port}/`) : entryUrl;
+    if (!url) throw new Error('host did not publish an authenticated entry URL');
+    process.send?.({ type: 'host-ready', url, services: { errors, customSettingsPage: descriptor?.autoGenerate === false, preferences: descriptor?.value } });
   }));
 }

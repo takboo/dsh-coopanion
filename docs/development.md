@@ -28,7 +28,7 @@ npm run build
 
 `npm run dev` 打开浏览器演示（默认 `http://127.0.0.1:4173`），`npm run demo` 启动桌面演示，二者的任务事件均为模拟。首页素材的重拍见[素材说明](assets/README.md)。
 
-浏览器检查真实 API 2 动画、聊天、完整阅读、角色导入及脚本隔离；桌面检查真实 Electron 窗口、IPC、托盘和恢复；安装检查使用官方 DSH loader 安装实际 `.tgz`。`test:install` 默认检查 `0.2.0-rc.2`；用 `DSH_TEST_VERSION=<支持版本>` 选择其他已声明宿主，用 `DSH_TEST_PACKAGE_DIR=<规范包目录>` 消费已有规范包及校验文件。完整平台／宿主列表以 [CI 配置](../.github/workflows/ci.yml) 和 `package.json` 为准。
+浏览器检查真实 API 2 动画、聊天、完整阅读、角色导入及脚本隔离；桌面检查真实 Electron 窗口、IPC、托盘和恢复；安装检查使用官方 DSH loader 安装实际 `.tgz`。`test:install` 默认检查 `0.3.0-rc.4`；用 `DSH_TEST_VERSION=<支持版本>` 选择其他已声明宿主，用 `DSH_TEST_PACKAGE_DIR=<规范包目录>` 消费已有规范包及校验文件。完整平台／宿主列表以 [CI 配置](../.github/workflows/ci.yml) 和 `package.json` 为准。
 
 macOS CI 固定使用 `macos-15` Apple Silicon 标准 runner。原生测试和安装使用隔离数据目录，浏览器回归结束后再串行执行系统桌面操作。三平台测试和正式宿主安装矩阵保留全部断言与期限，同包发布规则见[发布流程](releasing.md)。
 
@@ -44,7 +44,7 @@ CI 的测试和安装矩阵共用 Chromium 准备步骤，限时十分钟。Ubun
 
 CI 测试沙箱参数仅供隔离实例；普通安装保留 Chromium sandbox 与 contextIsolation，关闭 Node integration。测试通知适配器和模型答复器属于受控边界，不能代替通知中心实机送达或真实模型会话验收。
 
-通知单元、Host 契约和同包安装探针通过 Cordis 插件生命周期挂载并等待 `UserQuestionService`；使用实际审批服务的探针也等待 `ApprovalService`，再读取相关投影。DSH 0.2.2 把投影注册移到了 `Service.init`，仅调用构造函数无法代表已就绪的真实服务。模拟 Agent 也提供新版 `model` 接口，同时保留旧 SDK 的结构类型检查；原有身份、continued 状态、精确答复和卸载断言保持不变。
+通知单元、Host 契约和同包安装探针通过 Cordis 插件生命周期挂载并等待 `UserQuestionService`；使用实际审批服务的探针也等待 `ApprovalService`，再读取相关投影。DSH 0.3 的会话通过 `SessionData` 创建并经 `SessionStore.prepare → flush → enter → announce` 发布，投影注册与问题服务按插件生命周期挂载；模拟 Agent 保留原有身份、continued 状态、精确答复和卸载断言。
 
 安装探针按当前可见的“账号菜单／Account menu”或直接“设置／Settings”入口打开同一设置面板，不按宿主版本前缀推断布局。面板关闭后的有限重开、桌宠分区、状态加载及可写配置断言保持不变。原生多屏拖拽未进入 `drag` 时，另存已有 OS／CDP 输入轨迹及按压／命中状态到 `multi-display-native-drag-failure.json`，保留原失败与等待期限。
 

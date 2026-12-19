@@ -1,6 +1,7 @@
 import { it, expect, vi } from 'vitest';
 import { Context } from '@deepseek-ai/cordis';
-import { SessionStore, SessionId } from '@deepseek-ai/dsh-session';
+import { SessionId } from '@deepseek-ai/dsh-session';
+import { installSessionRuntime, createLiveSession } from './helpers/sessions.ts';
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection';
 import { UserQuestionService } from '@deepseek-ai/dsh-user-questions';
 import type { Agent } from '@deepseek-ai/dsh-agent';
@@ -9,8 +10,8 @@ import { Config, mountPet } from '../src/index.ts';
 import type { NativeLifecycle, PetBridge } from '../src/bridge.ts';
 
 async function setup() {
-  const ctx = new Context(); new SessionProjectionRegistry(ctx); new SessionStore(ctx); await ctx.plugin(UserQuestionService);
-  const session = ctx.sessions.create(SessionId('source-full-identity'));
+  const ctx = new Context(); installSessionRuntime(ctx); await ctx.plugin(SessionProjectionRegistry); await ctx.plugin(UserQuestionService);
+  const session = await createLiveSession(ctx, 'source-full-identity');
   const agent = { id: session.id, session, ctx, status: 'idle' } as Agent;
   ctx.provide('agents', { list: () => [agent], get: (id: string) => id === agent.id ? agent : undefined, roots: () => [agent] });
   const routes = new Map<string, { fetch(request: Request): Promise<Response> }>();
@@ -196,8 +197,8 @@ it('keeps the original question answerer usable when reminder tracking reaches c
 });
 
 it('restores dormant continued questions when optional projection services become available after mounting', async () => {
-  const ctx = new Context(); new SessionStore(ctx);
-  const session = ctx.sessions.create(SessionId('dormant-full-session'));
+  const ctx = new Context(); installSessionRuntime(ctx);
+  const session = await createLiveSession(ctx, 'dormant-full-session');
   const callId = 'dormant-full-call';
   session.append('turn/start', { turn: 1 });
   session.append('request/header', { reason: 'initial', header: { tools: [{ name: 'ask_user_question', parameters: { type: 'object', properties: { timeout: { type: 'integer' } } } }] } } as never);
@@ -210,7 +211,7 @@ it('restores dormant continued questions when optional projection services becom
   try {
     await scope.await();
     expect(bridge.notificationState).toHaveBeenLastCalledWith(expect.objectContaining({ interactions: [] }));
-    new SessionProjectionRegistry(ctx); await ctx.plugin(UserQuestionService);
+    await ctx.plugin(SessionProjectionRegistry); await ctx.plugin(UserQuestionService);
     await vi.waitFor(() => expect(bridge.notificationState).toHaveBeenLastCalledWith(expect.objectContaining({ interactions: [expect.objectContaining({ sessionId: session.id, nativeId: callId, state: 'continued' })] })));
   } finally { await scope.dispose(); await ctx.fiber.dispose(); }
 });

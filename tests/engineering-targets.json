@@ -1,12 +1,12 @@
 {
   "admit": {
+    "version": "0.3.0-rc.4",
+    "integrity": "sha512-oFCpk2UMNSwwVECCq7HIbOD7zwg7z9CXkaDKXhUd00AdsE7fG6WFd4P32AN+qmO+uwvloK5QqHMReu1823p37Q==",
+    "upstreamCommit": "22a53e17f6b4c38096bfa655da76c46f2f9887b3"
+  },
+  "refuse": {
     "version": "0.2.2-rc.5",
     "integrity": "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==",
     "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb"
-  },
-  "refuse": {
-    "version": "0.2.1-rc.4",
-    "integrity": "sha512-8gxl6zOi6vx1sDolH+vjh9txrpbXD+t74Z2YfWkEBtR3xP2YEtk0bbLkgLZRnYQgDxCoXitXyXDKn5k0+6iXrg==",
-    "upstreamCommit": "504a01a9578abc2c6f1fb896b1dc322c9fe24f66"
   }
 }

@@ -22,7 +22,7 @@ import { crashNative, connectRecovered, waitRecovery } from './helpers/desktop-r
 // Electron virtualizes .asar paths; cleanup must remove the physical archives.
 const removeTree = process.versions.electron ? createRequire(import.meta.url)('original-fs').promises.rm : rm;
 const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-const version = process.env.DSH_TEST_VERSION ?? '0.2.0-rc.2';
+const version = process.env.DSH_TEST_VERSION ?? '0.3.0-rc.4';
 const project = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(await readFile(join(project, 'package.json'), 'utf8'));
 assert.ok(manifest.engines.dsh.split(' || ').includes(version), 'test only advertised DSH versions');
@@ -75,6 +75,10 @@ async function openPetSettings(page, chinese = true) {
       await section.click();
       await page.getByTestId('pet-status').filter({ hasNotText: /正在连接|Connecting/ }).waitFor({ timeout: 5000 });
       await page.locator('#coopanion-size:enabled').waitFor({ timeout: 5000 });
+      // DSH 0.3 can finish initial session/onboarding hydration after the panel
+      // first opens and then close it. Only return once the panel stays open.
+      await page.waitForTimeout(4000);
+      if (await page.getByTestId('coopanion-settings').count() === 0) throw new Error('settings panel closed during hydration');
       return;
     } catch (error) {
       // DSH closes its panel when initial session/onboarding hydration settles.

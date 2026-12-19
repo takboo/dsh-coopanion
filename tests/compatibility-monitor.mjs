@@ -73,7 +73,7 @@ test('real timeout and missing executable are recorded as retry, assertion failu
 });
 test('candidate manifest changes exact Host versions only and retains prior support', () => {
   const candidate = targetManifest(baseline, version);
-  assert(candidate.engines.dsh.endsWith(version)); assert(candidate.engines.dsh.includes('0.2.1-rc.3'));
+  assert(candidate.engines.dsh.endsWith(version)); assert(candidate.engines.dsh.includes(baseline.engines.dsh));
   assert.deepEqual(candidate.dependencies, baseline.dependencies); assert.equal(candidate.version, baseline.version);
   assert.equal(candidate.devDependencies['@deepseek-ai/cordis'], baseline.devDependencies['@deepseek-ai/cordis']);
   assert.throws(() => targetManifest(baseline, '0.2.0-rc.1'), /downgrade/);

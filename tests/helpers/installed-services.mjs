@@ -5,13 +5,14 @@ import { join } from 'node:path';
 /** Installed plugin + published services; native visibility and human answers are controlled boundaries. */
 export async function verifyInstalledServices({ modules, plugin }) {
   const load = name => import(pathToFileURL(join(modules, '@deepseek-ai', name, 'lib/index.js')).href);
-  const [{ Context }, { SessionStore }, { SessionProjectionRegistry }, { UserQuestionService }, { ApprovalService }, { mountPet, Config }] = await Promise.all([
-    load('cordis'), load('dsh-session'), load('dsh-session-projection'), load('dsh-user-questions'), load('dsh-user-approval'),
+  const [{ Context }, { SessionStore }, { PersistedSessionDataService }, { SessionProjectionRegistry }, { UserQuestionService }, { ApprovalService }, { mountPet, Config }] = await Promise.all([
+    load('cordis'), load('dsh-session-store'), load('dsh-session-data-persisted'), load('dsh-session-projection'), load('dsh-user-questions'), load('dsh-user-approval'),
     import(pathToFileURL(join(plugin, 'dist/index.js')).href),
   ]);
   const ctx = new Context();
-  new SessionProjectionRegistry(ctx); new SessionStore(ctx); await ctx.plugin(UserQuestionService); await ctx.plugin(ApprovalService, { policy: 'ask' });
-  const session = ctx.sessions.create('installed-service-source');
+  new PersistedSessionDataService(ctx); new SessionStore(ctx); await ctx.plugin(SessionProjectionRegistry); await ctx.plugin(UserQuestionService); await ctx.plugin(ApprovalService, { policy: 'ask' });
+  const data = await ctx.sessionData.create('installed-service-source');
+  const session = ctx.sessions.prepare(data, { mode: 'create' }); await data.flush(); const detach = ctx.sessions.enter(session); ctx.effect(() => () => detach()); ctx.sessions.announce(session);
   const agent = { id: session.id, session, ctx, status: 'idle', inbox: { nextTurn: [], nextStep: [] },
     // Admission is controlled here; answer() creates the actual public reply message.
     steer: message => session.append('user/message', message, { surfaceOp: 'append' }),

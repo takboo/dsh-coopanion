@@ -8,6 +8,7 @@ export function apply(ctx) {
   ctx.effect(() => ctx.appReady.onReady(() => { setTimeout(async () => {
     try {
       const { LlmAdapter } = await import(pathToFileURL(join(process.env.M2_MODULES, '@deepseek-ai/dsh-llm/lib/index.js')).href);
+      const { buildSessionHeader } = await import(pathToFileURL(join(process.env.M2_MODULES, '@deepseek-ai/dsh-session/lib/index.js')).href);
       let release;
       const gate = new Promise(resolve => { release = resolve; });
       class Controlled extends LlmAdapter {
@@ -43,7 +44,7 @@ export function apply(ctx) {
       await failure('missing', { ...input, sessionId: 'm2-missing-full' });
       await failure('invalidTimeZone', { ...input, clientTimeZone: 'bad-zone' });
       const cancel = new AbortController(); cancel.abort(); await failure('cancelledBeforeAdmission', { ...input, requestId: 'm2-cancelled-full' }, cancel.signal);
-      const locked = await ctx.sessionPersistence.create({ id: 'm2-locked-full', version: 4, createdAt: Date.now(), isSeeded: false, cwd: process.env.DSH_HOME });
+      const locked = await ctx.sessionPersistence.create(buildSessionHeader('m2-locked-full', { cwd: process.env.DSH_HOME }));
       await locked.flush(); await failure('writerHeld', { ...input, sessionId: locked.id }); await locked.close();
       release();
       const deadline = Date.now() + 10000;
@@ -93,7 +94,7 @@ export function apply(ctx) {
         let permission = { kind: 'posix-mode', status: 'skipped-windows' };
         if (process.platform !== 'win32') {
           const deniedId = 'm2-permission-denied-full';
-          const denied = await ctx.sessionPersistence.create({ id: deniedId, version: 4, createdAt: Date.now(), isSeeded: false, cwd: process.env.DSH_HOME });
+          const denied = await ctx.sessionPersistence.create(buildSessionHeader(deniedId, { cwd: process.env.DSH_HOME }));
           await denied.flush(); await denied.close();
           const entries = await readdir(ctx.sessionPersistence.config.root, { recursive: true, withFileTypes: true });
           const directory = entries.find(entry => entry.isDirectory() && entry.name === deniedId);

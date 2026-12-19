@@ -1,3 +1,11 @@
+# v0.4.28
+
+- 适配 DSH `0.3.0-rc.4`：更新 `engines.dsh` 与 DSH peer 声明，会话数据／Store 生命周期、模型目录与默认模型服务按 0.3 接口迁移。
+- 升级测试与宿主契约探针到 0.3 的 `SessionData`／`SessionStore`、`PersistedSessionDataService` 与 `agentDefaultModel` 服务；客户端依赖升级到 React 19。
+- 本版本仅声明支持 DSH `0.3.0-rc.4`；旧宿主请继续使用 v0.4.27。
+
+安装包为 `dsh-coopanion-0.4.28.tgz`。
+
 # v0.4.27
 
 - 其他同进程 Harness 插件现可通过 `ctx.get('coopanion')?.perform(word)` 触发当前角色词表中的短动作或表情，不依赖任务通知开关，纯属展示，不改写任务状态、未读、通知或自主陪伴熟悉度。
